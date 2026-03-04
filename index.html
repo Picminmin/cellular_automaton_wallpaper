@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cellular Automaton Wallpaper</title>
+    <style>
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #050507;
+        color: #f5f5f5;
+        font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif;
+      }
+
+      canvas {
+        display: block;
+      }
+
+      .hint {
+        position: fixed;
+        bottom: 16px;
+        left: 16px;
+        background: rgba(5, 5, 7, 0.6);
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        letter-spacing: 0.08em;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="ca"></canvas>
+    <div class="hint">R: 新しいルール / スペース: 一時停止</div>
+    <script>
+      const canvas = document.getElementById("ca");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      const state = {
+        cellSize: 6,
+        width: 0,
+        height: 0,
+        cols: 0,
+        rows: 0,
+        grid: [],
+        next: [],
+        running: true,
+        palette: ["#050507", "#00f0ff", "#ff8ad8", "#f5f56e"],
+        rules: {
+          birth: new Set(),
+          survive: new Set(),
+        },
+      };
+
+      const randInt = (max) => Math.floor(Math.random() * max);
+      const samplePalette = () => {
+        const palettes = [
+          ["#050507", "#00f0ff", "#ff8ad8", "#f5f56e"],
+          ["#030303", "#2ef9ff", "#f355ff", "#f8f991"],
+          ["#0c0f1a", "#6ee7ff", "#ffd166", "#ef476f"],
+          ["#050505", "#8ec5fc", "#e0c3fc", "#f9f9f9"],
+        ];
+        state.palette = palettes[randInt(palettes.length)];
+      };
+
+      const resize = () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        state.cellSize = Math.max(4, Math.floor(Math.min(canvas.width, canvas.height) / 180));
+        state.cols = Math.floor(canvas.width / state.cellSize);
+        state.rows = Math.floor(canvas.height / state.cellSize);
+        state.width = state.cols * state.cellSize;
+        state.height = state.rows * state.cellSize;
+        initGrid();
+      };
+
+      const initGrid = () => {
+        state.grid = new Array(state.rows)
+          .fill(0)
+          .map(() => new Array(state.cols).fill(0));
+        state.next = new Array(state.rows)
+          .fill(0)
+          .map(() => new Array(state.cols).fill(0));
+        for (let y = 0; y < state.rows; y += 1) {
+          for (let x = 0; x < state.cols; x += 1) {
+            state.grid[y][x] = Math.random() > 0.55 ? 1 : 0;
+          }
+        }
+      };
+
+      const randomizeRules = () => {
+        state.rules.birth = new Set();
+        state.rules.survive = new Set();
+        for (let i = 0; i <= 8; i += 1) {
+          if (Math.random() > 0.55) {
+            state.rules.birth.add(i);
+          }
+          if (Math.random() > 0.45) {
+            state.rules.survive.add(i);
+          }
+        }
+        if (state.rules.birth.size === 0) {
+          state.rules.birth.add(3);
+        }
+        if (state.rules.survive.size === 0) {
+          state.rules.survive.add(2);
+          state.rules.survive.add(3);
+        }
+      };
+
+      const countNeighbors = (x, y) => {
+        let count = 0;
+        for (let yOffset = -1; yOffset <= 1; yOffset += 1) {
+          for (let xOffset = -1; xOffset <= 1; xOffset += 1) {
+            if (xOffset === 0 && yOffset === 0) continue;
+            const nx = (x + xOffset + state.cols) % state.cols;
+            const ny = (y + yOffset + state.rows) % state.rows;
+            count += state.grid[ny][nx];
+          }
+        }
+        return count;
+      };
+
+      const step = () => {
+        for (let y = 0; y < state.rows; y += 1) {
+          for (let x = 0; x < state.cols; x += 1) {
+            const neighbors = countNeighbors(x, y);
+            const alive = state.grid[y][x] === 1;
+            const nextAlive = alive
+              ? state.rules.survive.has(neighbors)
+              : state.rules.birth.has(neighbors);
+            state.next[y][x] = nextAlive ? 1 : 0;
+          }
+        }
+        const temp = state.grid;
+        state.grid = state.next;
+        state.next = temp;
+      };
+
+      const draw = () => {
+        ctx.fillStyle = state.palette[0];
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        for (let y = 0; y < state.rows; y += 1) {
+          for (let x = 0; x < state.cols; x += 1) {
+            if (state.grid[y][x]) {
+              const colorIndex = (x + y) % (state.palette.length - 1) + 1;
+              ctx.fillStyle = state.palette[colorIndex];
+              ctx.fillRect(
+                x * state.cellSize,
+                y * state.cellSize,
+                state.cellSize,
+                state.cellSize
+              );
+            }
+          }
+        }
+      };
+
+      const tick = () => {
+        if (state.running) {
+          step();
+        }
+        draw();
+        requestAnimationFrame(tick);
+      };
+
+      window.addEventListener("resize", resize);
+      window.addEventListener("keydown", (event) => {
+        if (event.code === "Space") {
+          state.running = !state.running;
+        }
+        if (event.key.toLowerCase() === "r") {
+          randomizeRules();
+          samplePalette();
+          initGrid();
+        }
+      });
+
+      samplePalette();
+      randomizeRules();
+      resize();
+      tick();
+    </script>
+  </body>
+</html>
